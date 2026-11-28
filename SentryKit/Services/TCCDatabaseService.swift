@@ -81,8 +81,15 @@ final class TCCDatabaseService {
 
     /// Checks if Full Disk Access is likely available by testing database readability.
     func checkFullDiskAccess() -> Bool {
-        let path = Self.userDatabasePath
-        return FileManager.default.isReadableFile(atPath: path)
+        // macOS 27 moved the per-user TCC.db into a protected system container,
+        // so the old per-user path no longer exists. The system database is only
+        // readable with Full Disk Access; actually open it instead of trusting
+        // POSIX permission bits.
+        guard let handle = FileHandle(forReadingAtPath: Self.systemDatabasePath) else {
+            return false
+        }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: 16))?.isEmpty == false
     }
 
     // MARK: - Private Implementation
